@@ -1,12 +1,22 @@
 #include <Arduino.h>
+#include <Wire.h>
+#include <Adafruit_DRV2605.h>
+
+Adafruit_DRV2605 drv;
 
 const int TRIG = 4;
 const int ECHO = 3;
 
-const int NUM_SAMPLES = 5;
-float samples[NUM_SAMPLES];
+const float TRIGGER_DISTANCE = 30.0;
+const float TOO_CLOSE = 20.0;
+const float TOO_FAR = 450.0;
 
-float getDistance() {
+const unsigned long READ_INTERVAL = 1000;   // normal (idle) read interval
+const unsigned long VIBE_CHECK_INTERVAL = 200;  // check distance more often while vibrating
+
+unsigned long lastReadTime = 0;
+
+float readDistance() {
   digitalWrite(TRIG, LOW);
   delayMicroseconds(2);
 
@@ -17,29 +27,44 @@ float getDistance() {
   long duration = pulseIn(ECHO, HIGH, 30000);
 
   if (duration == 0)
-    return -1;   // No echo
+    return -1;
 
   return duration * 0.0343 / 2.0;
 }
 
-float median(float arr[], int n) {
-  float temp[n];
+void buzz() {
+  drv.setWaveform(0, 100);  // Strong Buzz - 100%
+  drv.setWaveform(1, 0);
+  drv.go();
+}
 
-  for (int i = 0; i < n; i++)
-    temp[i] = arr[i];
+// Vibrates repeatedly until distance reads >= TRIGGER_DISTANCE
+void vibrateUntilClear() {
+  while (true) {
+    buzz();
 
-  // Simple bubble sort
-  for (int i = 0; i < n - 1; i++) {
-    for (int j = 0; j < n - i - 1; j++) {
-      if (temp[j] > temp[j + 1]) {
-        float t = temp[j];
-        temp[j] = temp[j + 1];
-        temp[j + 1] = t;
-      }
+    unsigned long buzzStart = millis();
+    while (millis() - buzzStart < VIBE_CHECK_INTERVAL) {
+      // let the buzz play out a bit before re-triggering
+    }
+
+    float distance = readDistance();
+
+    if (distance < 0) {
+      Serial.println("No echo received (still vibrating)");
+      continue;
+    }
+
+    Serial.print("Distance: ");
+    Serial.print(distance, 1);
+    Serial.println(" cm");
+
+    if (distance >= TRIGGER_DISTANCE) {
+      Serial.println("Clear - stopping vibration");
+      drv.stop();
+      return;
     }
   }
-
-  return temp[n / 2];
 }
 
 void setup() {
@@ -47,43 +72,56 @@ void setup() {
 
   pinMode(TRIG, OUTPUT);
   pinMode(ECHO, INPUT);
+
+  Wire.begin(5, 6);
+
+  delay(1000);
+  Serial.println("Initializing...");
+
+  if (!drv.begin()) {
+    Serial.println("Couldn't find DRV2605L");
+    while (1);
+  }
+
+  Serial.println("DRV2605L found");
+  drv.selectLibrary(1);
+  drv.useERM();
+  drv.setMode(DRV2605_MODE_INTTRIG);
+
+  Serial.println("Done");
 }
 
 void loop() {
+  unsigned long now = millis();
 
-  for (int i = 0; i < NUM_SAMPLES; i++) {
-    samples[i] = getDistance();
-    delay(20);
+  if (now - lastReadTime < READ_INTERVAL) {
+    return;
   }
+  lastReadTime = now;
 
-  int validCount = 0;
-  float validSamples[NUM_SAMPLES];
+  float distance = readDistance();
 
-  for (int i = 0; i < NUM_SAMPLES; i++) {
-    if (samples[i] > 0) {
-      validSamples[validCount++] = samples[i];
-    }
-  }
-
-  if (validCount < 3) {
-    Serial.println("No reliable measurement");
-    delay(100);
+  if (distance < 0) {
+    Serial.println("No echo received");
     return;
   }
 
-  float distance = median(validSamples, validCount);
-
-  if (distance < 20) {
+  if (distance < TOO_CLOSE) {
     Serial.println("Object too close (<20 cm)");
-  }
-  else if (distance > 450) {
-    Serial.println("Object too far (>450 cm)");
-  }
-  else {
-    Serial.print("Distance: ");
-    Serial.print(distance, 1);
-    Serial.println(" cm");
+    return;
   }
 
-  delay(100);
+  if (distance > TOO_FAR) {
+    Serial.println("Object too far (>450 cm)");
+    return;
+  }
+
+  Serial.print("Distance: ");
+  Serial.print(distance, 1);
+  Serial.println(" cm");
+
+  if (distance < TRIGGER_DISTANCE) {
+    Serial.println("Too close - vibrating");
+    vibrateUntilClear();
+  }
 }
