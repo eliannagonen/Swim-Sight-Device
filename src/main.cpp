@@ -2,6 +2,7 @@
 #include <Wire.h>
 #include <Adafruit_DRV2605.h>
 
+
 Adafruit_DRV2605 drv;
 
 const int TRIG = 4;
@@ -32,19 +33,23 @@ float readDistance() {
   return duration * 0.0343 / 2.0;
 }
 
-void buzz() {
-  drv.setWaveform(0, 100);  // Strong Buzz - 100%
-  drv.setWaveform(1, 0);
-  drv.go();
+void startBuzz() {
+  drv.setMode(DRV2605_MODE_REALTIME);
+  drv.setRealtimeValue(90);
+}
+
+void stopBuzz() {
+  drv.setRealtimeValue(0);
+  drv.setMode(DRV2605_MODE_INTTRIG);
 }
 
 // Vibrates repeatedly until distance reads >= TRIGGER_DISTANCE
 void vibrateUntilClear() {
-  while (true) {
-    buzz();
+  startBuzz();
 
-    unsigned long buzzStart = millis();
-    while (millis() - buzzStart < VIBE_CHECK_INTERVAL) {
+  while (true) {
+    unsigned long checkStart = millis();
+    while (millis() - checkStart < VIBE_CHECK_INTERVAL) {
       // let the buzz play out a bit before re-triggering
     }
 
@@ -61,7 +66,7 @@ void vibrateUntilClear() {
 
     if (distance >= TRIGGER_DISTANCE) {
       Serial.println("Clear - stopping vibration");
-      drv.stop();
+      stopBuzz();
       return;
     }
   }
@@ -69,14 +74,18 @@ void vibrateUntilClear() {
 
 void setup() {
   Serial.begin(115200);
+  while (!Serial) delay(10);
+  Serial.println("Step 1: Serial OK");
 
   pinMode(TRIG, OUTPUT);
   pinMode(ECHO, INPUT);
+  Serial.println("Step 2: Pins set");
 
   Wire.begin(5, 6);
+  Serial.println("Step 3: Wire begin OK");
 
   delay(1000);
-  Serial.println("Initializing...");
+  Serial.println("Step 4: About to init DRV2605");
 
   if (!drv.begin()) {
     Serial.println("Couldn't find DRV2605L");
