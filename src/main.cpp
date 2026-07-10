@@ -8,11 +8,11 @@ Adafruit_DRV2605 drv;
 const int TRIG = 4;
 const int ECHO = 3;
 
-const float TRIGGER_DISTANCE = 30.0;
+const float TRIGGER_DISTANCE = 60.0;
 const float TOO_CLOSE = 20.0;
 const float TOO_FAR = 450.0;
 
-const unsigned long READ_INTERVAL = 1000;   // normal (idle) read interval
+const unsigned long READ_INTERVAL = 250;   // normal (idle) read interval
 const unsigned long VIBE_CHECK_INTERVAL = 200;  // check distance more often while vibrating
 
 unsigned long lastReadTime = 0;
@@ -74,7 +74,7 @@ void vibrateUntilClear() {
 
 void setup() {
   Serial.begin(115200);
-  while (!Serial) delay(10);
+  delay(1000);
   Serial.println("Step 1: Serial OK");
 
   pinMode(TRIG, OUTPUT);
