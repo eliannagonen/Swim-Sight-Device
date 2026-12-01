@@ -311,7 +311,7 @@ document.addEventListener('click',e=>{if(!dp.hidden&&!e.target.closest('.disp'))
 
 /* sign-up */
 /* GOOGLE FORM SETUP: paste your form's formResponse URL and each question's entry ID below */
-const GF={url:'',f:{name:'',email:'',phone:'',role:'',swim:'',contactBy:'',notes:'',wantsToTest:''}};
+const GF={url:'https://docs.google.com/forms/d/e/1FAIpQLSc6kOLarx-L9jjbIjC6fUQWfnYDPS0j09-XKOWrAzNQl-rC8g/formResponse',f:{name:'entry.1594059975',email:'entry.1325259183',phone:'entry.1666377842',role:'entry.2028039455',swim:'entry.1214767044',contactBy:'entry.1236044384',notes:'entry.88325565',wantsToTest:'entry.157336912'}};
 const form=$('#form'),status=$('#status');
 function setErr(id,msg){const f=$('#'+id);$('#'+id+'-err').textContent=msg;f.setAttribute('aria-invalid',msg?'true':'false');return !msg}
 form.addEventListener('submit',async ev=>{
